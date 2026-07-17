@@ -1,11 +1,19 @@
 # ЛР 11 — три сервиса на общей bridge-сети. Python-сервис обращается к Go и
-# Rust по их именам в сети Docker (task 6 — сеть между контейнерами).
+# Rust по их именам в сети Docker (task 6 — сеть между контейнерами) и стартует
+# только после того, как оба апстрима стали healthy (task 8 — healthcheck).
 services:
   go-service:
     build: ./go-service
     image: lab11/go-service
     environment:
       - PORT=8080
+    healthcheck:
+      # Self-probe binary — works in scratch (no shell/curl).
+      test: ["CMD", "/server", "-healthcheck"]
+      interval: 10s
+      timeout: 3s
+      retries: 3
+      start_period: 5s
     networks:
       - lab11net
 
@@ -14,6 +22,12 @@ services:
     image: lab11/rust-service
     environment:
       - PORT=8081
+    healthcheck:
+      test: ["CMD", "rust-service", "--healthcheck"]
+      interval: 10s
+      timeout: 3s
+      retries: 3
+      start_period: 5s
     networks:
       - lab11net
 
@@ -26,9 +40,17 @@ services:
       - RUST_URL=http://rust-service:8081
     ports:
       - "8000:8000"
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request,sys; sys.exit(0 if urllib.request.urlopen('http://127.0.0.1:8000/health').status==200 else 1)"]
+      interval: 10s
+      timeout: 3s
+      retries: 3
+      start_period: 5s
     depends_on:
-      - go-service
-      - rust-service
+      go-service:
+        condition: service_healthy
+      rust-service:
+        condition: service_healthy
     networks:
       - lab11net
 
