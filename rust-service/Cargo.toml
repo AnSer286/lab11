@@ -1,0 +1,12 @@
+[package]
+name = "rust-service"
+version = "0.1.0"
+edition = "2021"
+
+[dependencies]
+tiny_http = "0.12"
+
+[profile.release]
+strip = true
+opt-level = "z"
+lto = true
